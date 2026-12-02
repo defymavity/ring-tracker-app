@@ -66,6 +66,9 @@ object CalendarModel {
 
     private val fmt: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, MMM d")
 
+    /** Title of break-week events in the phone calendar: the Russian flag (U+1F1F7 U+1F1FA). */
+    private const val BREAK_TITLE = "🇷🇺"
+
     private fun kindOf(e: RingEntry): DayKind =
         if (e.kind == RingKind.RING_IN) DayKind.RING else DayKind.BREAK
 
@@ -120,7 +123,8 @@ object CalendarModel {
         val title: String,
         val start: LocalDate,
         val endExclusive: LocalDate,
-        val isBreak: Boolean
+        val isBreak: Boolean,
+        val planned: Boolean
     )
 
     fun exportEvents(d: Data, today: LocalDate, daysAhead: Long): List<ExportEvent> {
@@ -133,9 +137,9 @@ object CalendarModel {
                 val title = if (s.kind == DayKind.RING) {
                     "Ring ${Cycle.ringInSet(s.ringNum)} of ${Cycle.RINGS}" + if (planned) " (planned)" else ""
                 } else {
-                    "Break week (no ring)" + if (planned) " (planned)" else ""
+                    BREAK_TITLE
                 }
-                ExportEvent(title, s.start, s.end, s.kind == DayKind.BREAK)
+                ExportEvent(title, s.start, s.end, s.kind == DayKind.BREAK, planned)
             }
     }
 

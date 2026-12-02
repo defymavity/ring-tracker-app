@@ -120,7 +120,10 @@ object CalendarExport {
             val values = ContentValues().apply {
                 put(Events.CALENDAR_ID, target.id)
                 put(Events.TITLE, e.title)
-                put(Events.DESCRIPTION, note)
+                put(
+                    Events.DESCRIPTION,
+                    if (e.planned) "$note Planned from your latest entries." else note
+                )
                 put(Events.ALL_DAY, 1)
                 // All-day events are stored as UTC midnights, with the end day excluded.
                 put(Events.DTSTART, e.start.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
