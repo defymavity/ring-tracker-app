@@ -56,7 +56,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
-enum class Screen { HOME, LOG, SETTINGS, SETUP }
+enum class Screen { HOME, LOG, SETTINGS, SETUP, CALENDAR }
 
 data class LogItem(
     val id: String,
@@ -223,6 +223,7 @@ class MainActivity : ComponentActivity() {
                 Screen.LOG -> LogScreen()
                 Screen.SETTINGS -> SettingsScreen()
                 Screen.SETUP -> SetupScreen()
+                Screen.CALENDAR -> CalendarScreen(data) { screen = Screen.HOME }
             }
         }
     }
@@ -259,6 +260,10 @@ class MainActivity : ComponentActivity() {
             BleedCard(phase, today)
             NotesCard()
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(
+                    onClick = { screen = Screen.CALENDAR },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Calendar") }
                 OutlinedButton(
                     onClick = { screen = Screen.LOG },
                     modifier = Modifier.weight(1f)
