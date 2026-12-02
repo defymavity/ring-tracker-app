@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -71,9 +72,9 @@ object CalendarModel {
     private fun lengthOf(k: DayKind): Long =
         if (k == DayKind.RING) Cycle.RING_DAYS else Cycle.BREAK_DAYS
 
-    fun build(d: Data, today: LocalDate): Map<LocalDate, DayInfo> {
+    private fun segments(d: Data, today: LocalDate): List<Seg> {
         val entries = d.ring.sortedWith(compareBy<RingEntry>({ it.date }, { it.createdAt }))
-        if (entries.isEmpty()) return emptyMap()
+        if (entries.isEmpty()) return emptyList()
 
         val segs = mutableListOf<Seg>()
 
@@ -111,6 +112,31 @@ object CalendarModel {
             segs.add(Seg(kind, cursor, next, ringNum, false))
             cursor = next
         }
+        return segs
+    }
+
+    /** One all-day event per ring or break stretch, for adding to a phone calendar. */
+    data class ExportEvent(val title: String, val start: LocalDate, val endExclusive: LocalDate)
+
+    fun exportEvents(d: Data, today: LocalDate, daysAhead: Long): List<ExportEvent> {
+        val from = today.minusDays(90)
+        val to = today.plusDays(daysAhead)
+        return segments(d, today)
+            .filter { it.start.isBefore(to) && it.end.isAfter(from) && it.end.isAfter(it.start) }
+            .map { s ->
+                val planned = s.start.isAfter(today)
+                val title = if (s.kind == DayKind.RING) {
+                    "Ring ${Cycle.ringInSet(s.ringNum)} of ${Cycle.RINGS}" + if (planned) " (planned)" else ""
+                } else {
+                    "Break week (no ring)" + if (planned) " (planned)" else ""
+                }
+                ExportEvent(title, s.start, s.end)
+            }
+    }
+
+    fun build(d: Data, today: LocalDate): Map<LocalDate, DayInfo> {
+        val segs = segments(d, today)
+        if (segs.isEmpty()) return emptyMap()
 
         val map = HashMap<LocalDate, DayInfo>()
         for (s in segs) {
@@ -176,7 +202,7 @@ private val BleedColor = Color(0xFFB3261E)
 private val InkColor = Color(0xFF1C1B1F)
 
 @Composable
-fun CalendarScreen(data: Data, onBack: () -> Unit) {
+fun CalendarScreen(data: Data, onBack: () -> Unit, onExport: () -> Unit) {
     val today = LocalDate.now()
     var month by remember { mutableStateOf(YearMonth.from(today)) }
     var selected by remember { mutableStateOf(today) }
@@ -295,6 +321,15 @@ fun CalendarScreen(data: Data, onBack: () -> Unit) {
             Text(
                 "Light squares are planned. They assume the usual pattern (3 rings, then a break week) " +
                     "and update every time you log a swap, a break, or a skipped period.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            Button(
+                onClick = onExport,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Add to Google Calendar") }
+            Text(
+                "Adds all-day ring and break-week events (about 6 months ahead) to a calendar on this phone, " +
+                    "which Google Calendar syncs. Tap again any time to refresh them. No reminders are added.",
                 style = MaterialTheme.typography.bodySmall
             )
         }

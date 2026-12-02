@@ -72,6 +72,16 @@ class MainActivity : ComponentActivity() {
     private var screen by mutableStateOf(Screen.HOME)
     private var tick by mutableIntStateOf(0)
     private var pendingImport by mutableStateOf<Data?>(null)
+    private var exportChoices by mutableStateOf<List<CalendarExport.Target>?>(null)
+
+    private val calendarPermission =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+            if (results.isNotEmpty() && results.values.all { it }) {
+                openCalendarPicker()
+            } else {
+                Toast.makeText(this, "Calendar permission is needed to add events.", Toast.LENGTH_LONG).show()
+            }
+        }
 
     private val notifPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
@@ -193,6 +203,62 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun startCalendarExport() {
+        val granted =
+            checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED &&
+                checkSelfPermission(Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            openCalendarPicker()
+        } else {
+            calendarPermission.launch(
+                arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
+            )
+        }
+    }
+
+    private fun openCalendarPicker() {
+        val list = try {
+            CalendarExport.writableCalendars(this)
+        } catch (e: Exception) {
+            emptyList()
+        }
+        if (list.isEmpty()) {
+            toast("No editable calendars found on this phone. Open Google Calendar once so it syncs, then try again.")
+            return
+        }
+        val last = getSharedPreferences("ringtracker_prefs", MODE_PRIVATE).getLong("export_cal", -1L)
+        exportChoices = list.sortedByDescending { it.id == last }
+    }
+
+    private fun runExport(target: CalendarExport.Target) {
+        getSharedPreferences("ringtracker_prefs", MODE_PRIVATE)
+            .edit().putLong("export_cal", target.id).apply()
+        val events = CalendarModel.exportEvents(Store.load(this), LocalDate.now(), 183)
+        Thread {
+            val added = try {
+                CalendarExport.export(this, target.id, events)
+            } catch (e: Exception) {
+                -1
+            }
+            runOnUiThread {
+                toast(if (added < 0) "Couldn't add the events." else "Added $added events to ${target.name}.")
+            }
+        }.start()
+    }
+
+    private fun runRemoveExported() {
+        Thread {
+            val removed = try {
+                CalendarExport.removeAll(this)
+            } catch (e: Exception) {
+                -1
+            }
+            runOnUiThread {
+                toast(if (removed < 0) "Couldn't remove the events." else "Removed $removed events.")
+            }
+        }.start()
+    }
+
     private fun openSettingsIntent(intent: Intent) {
         try {
             startActivity(intent)
@@ -223,8 +289,47 @@ class MainActivity : ComponentActivity() {
                 Screen.LOG -> LogScreen()
                 Screen.SETTINGS -> SettingsScreen()
                 Screen.SETUP -> SetupScreen()
-                Screen.CALENDAR -> CalendarScreen(data) { screen = Screen.HOME }
+                Screen.CALENDAR -> CalendarScreen(
+                    data = data,
+                    onBack = { screen = Screen.HOME },
+                    onExport = { startCalendarExport() }
+                )
             }
+        }
+
+        val choices = exportChoices
+        if (choices != null) {
+            AlertDialog(
+                onDismissRequest = { exportChoices = null },
+                title = { Text("Add to which calendar?") },
+                text = {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            "Everyone who can see the calendar you pick will see these ring and break-week " +
+                                "events, so choose a private one. Adding again replaces the earlier ones."
+                        )
+                        choices.forEach { target ->
+                            OutlinedButton(
+                                onClick = {
+                                    exportChoices = null
+                                    runExport(target)
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("${target.name} (${target.account})") }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        exportChoices = null
+                        runRemoveExported()
+                    }) { Text("Remove my added events") }
+                },
+                dismissButton = { TextButton(onClick = { exportChoices = null }) { Text("Cancel") } }
+            )
         }
     }
 
