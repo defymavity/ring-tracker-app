@@ -116,7 +116,12 @@ object CalendarModel {
     }
 
     /** One all-day event per ring or break stretch, for adding to a phone calendar. */
-    data class ExportEvent(val title: String, val start: LocalDate, val endExclusive: LocalDate)
+    data class ExportEvent(
+        val title: String,
+        val start: LocalDate,
+        val endExclusive: LocalDate,
+        val isBreak: Boolean
+    )
 
     fun exportEvents(d: Data, today: LocalDate, daysAhead: Long): List<ExportEvent> {
         val from = today.minusDays(90)
@@ -130,7 +135,7 @@ object CalendarModel {
                 } else {
                     "Break week (no ring)" + if (planned) " (planned)" else ""
                 }
-                ExportEvent(title, s.start, s.end)
+                ExportEvent(title, s.start, s.end, s.kind == DayKind.BREAK)
             }
     }
 

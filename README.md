@@ -16,7 +16,7 @@ All data stays on your phone. There is no account, no server, and no internet ac
 - Bleeding start/stop log, separate from the ring dates
 - During break week, one notification a day (default 9am, changeable) asks if bleeding has started, until you say yes
 - Month-by-month calendar: ring-in days, break weeks and bleeding days from what you logged, with future dates projected from your most recent entry (tap any day for details)
-- "Add to Google Calendar" button on the Calendar screen: writes all-day ring and break-week events (about 6 months ahead) into a calendar on your phone, which Google Calendar syncs. Tapping again replaces the earlier events; a Remove button deletes them. Pick a private calendar, since anyone who can see it will see the events
+- "Add to Google Calendar" button on the Calendar screen: writes all-day ring and break-week events (break weeks in red) (about 6 months ahead) into a calendar on your phone, which Google Calendar syncs. Tapping again replaces the earlier events; a Remove button deletes them. Pick a private calendar, since anyone who can see it will see the events
 - Free-text notes
 - Log screen where you can delete any entry to fix a mistake
 - Export / import a backup file for a new phone

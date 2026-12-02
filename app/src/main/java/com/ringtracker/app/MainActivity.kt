@@ -236,7 +236,7 @@ class MainActivity : ComponentActivity() {
         val events = CalendarModel.exportEvents(Store.load(this), LocalDate.now(), 183)
         Thread {
             val added = try {
-                CalendarExport.export(this, target.id, events)
+                CalendarExport.export(this, target, events)
             } catch (e: Exception) {
                 -1
             }
